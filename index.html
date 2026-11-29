@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>港澳日報</title>
+<meta name="theme-color" content="#F4ECD8">
+<meta name="description" content="2027 年 1 月 14 日到 19 日，香港加澳門旅行手冊：六天行程、買票、真實地圖、記帳。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@900&family=Zilla+Slab:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="tileband" aria-hidden="true"></div>
+<header class="wrap mast">
+  <b>港澳日報</b>
+  <span class="label" id="edition">第 1 期　2027 年 1 月 14 日到 19 日</span>
+</header>
+
+<nav class="tabs" aria-label="主選單">
+  <ul>
+    <li><button type="button" data-v="home" aria-current="page">首頁<small>Front</small></button></li>
+    <li><button type="button" data-v="prep">檢查<small>Check</small></button></li>
+    <li><button type="button" data-v="plan">行程<small>Plan</small></button></li>
+    <li><button type="button" data-v="tix">買票<small>Tickets</small></button></li>
+    <li><button type="button" data-v="map">地圖<small>Map</small></button></li>
+    <li><button type="button" data-v="money">記帳<small>Ledger</small></button></li>
+    <li><button type="button" data-v="mem">回憶<small>Album</small></button></li>
+  </ul>
+</nav>
+
+<main class="wrap">
+
+<!-- ========== 首頁 ========== -->
+<section class="view" id="v-home" aria-labelledby="home-h">
+  <div class="hero">
+    <div class="sign">
+      <h1 id="home-h">港澳日報<br>港澳出發</h1>
+      <p class="route"><b>台北</b><i>→</i><b>香港</b> 3 晚<i>→</i><b>澳門</b> 2 晚<i>→</i><b>台北</b></p>
+    </div>
+    <div class="vert" aria-hidden="true"><span>港</span><span>澳</span><span>之</span><span>旅</span></div>
+  </div>
+  <div class="sec" id="nextBox"></div>
+  <div class="sec no-print" id="tripBox">
+    <button class="btn small ghost" type="button" id="tripBtn"></button>
+    <p class="note" id="tripNote"></p>
+  </div>
+  <div class="sec" id="countBox">
+    <div class="count" role="timer" aria-label="距離出發倒數">
+      <div><span class="num hl" id="cd">--</span><span>天</span></div>
+      <div><span class="num" id="ch">--</span><span>時</span></div>
+      <div><span class="num" id="cm">--</span><span>分</span></div>
+      <div><span class="num" id="cs">--</span><span>秒</span></div>
+    </div>
+    <p class="note" id="countNote">距離 1/14 出發（台北時間零點）</p>
+  </div>
+
+  <div class="grid-2">
+    <div class="col">
+      <section class="sec" aria-labelledby="h-fl">
+        <div class="sec-head"><h2 id="h-fl">航班</h2><span class="label">Flights</span></div>
+        <article class="card fl">
+          <div class="row"><span class="chip hi">去程 · 1/14（四）</span><span class="chip">大灣區航空 HB703</span></div>
+          <div class="fl-route"><div><span class="iata">TPE</span><small>台北桃園</small></div><div class="fl-line"></div><div style="text-align:right"><span class="iata">HKG</span><small>香港</small></div></div>
+          <dl class="fl-meta"><div><dt>起飛</dt><dd>11:35 桃園 T1</dd></div><div><dt>抵達</dt><dd>13:40 香港 T1</dd></div></dl>
+        </article>
+        <article class="card fl">
+          <div class="row"><span class="chip hi">回程 · 1/19（二）</span><span class="chip">長榮航空 BR806</span></div>
+          <div class="fl-route"><div><span class="iata">MFM</span><small>澳門</small></div><div class="fl-line"></div><div style="text-align:right"><span class="iata">TPE</span><small>台北桃園</small></div></div>
+          <dl class="fl-meta"><div><dt>起飛</dt><dd>20:15 澳門</dd></div><div><dt>抵達</dt><dd>22:00 桃園</dd></div></dl>
+        </article>
+      </section>
+      <section class="sec" aria-labelledby="h-st">
+        <div class="sec-head"><h2 id="h-st">住宿</h2><span class="label">Stays</span></div>
+        <div id="stays" class="sec"></div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="sec" aria-labelledby="h-wx">
+        <div class="sec-head"><h2 id="h-wx">天氣</h2><span class="label">Weather</span></div>
+        <div class="card">
+          <div class="seg" id="wxSeg"><button type="button" aria-pressed="true" data-c="hk">香港</button><button type="button" aria-pressed="false" data-c="mo">澳門</button></div>
+          <div class="wx-strip" id="wxStrip" aria-live="polite"></div>
+          <p class="note" id="wxNote"></p>
+        </div>
+      </section>
+      <section class="sec" aria-labelledby="h-td">
+        <div class="sec-head"><h2 id="h-td">出發前待辦</h2><span class="label" id="todoCount">0 / 0</span></div>
+        <div class="card">
+          <div class="bar"><i id="todoBar"></i></div>
+          <ul class="todo" id="todoList"></ul>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 出發檢查 ========== -->
+<section class="view" id="v-prep" hidden aria-labelledby="prep-h">
+  <div class="sec-head"><h2 id="prep-h">出發前檢查</h2><span class="label" id="urgentCount"></span></div>
+  <p class="note">2026 年 11 月 28 日的盤點。標「官方」的連結已實際打開確認過；來自旅遊網站、新聞或搜尋結果的，會在句子裡寫明來源，沒查到的就寫沒查到。</p>
+  <div class="sec">
+    <div class="sec-head"><h3>已訂妥（定案，不用再查）</h3><span class="label">Booked</span></div>
+    <ul class="finds" id="bookedList"></ul>
+  </div>
+  <div class="sec no-print"><button class="btn small" type="button" id="icsBtn">把期限匯出到手機行事曆（.ics，含提醒）</button><p class="note">不用後端：下載檔案後用手機開啟，行事曆會自己提醒預辦入境、行李預約等。</p></div>
+  <div id="prepList" class="sec"></div>
+  <div class="sec">
+    <div class="sec-head"><h3>檢查後發現的事</h3><span class="label">Findings</span></div>
+    <ul class="finds" id="findList"></ul>
+  </div>
+  <div class="sec">
+    <div class="sec-head"><h3>查證清單：哪些確認了、哪些沒查到</h3><span class="label">Verified</span></div>
+    <ul class="finds" id="verifyList"></ul>
+  </div>
+  <div class="sec">
+    <div class="sec-head"><h3>備案：如果發生，就這樣做</h3><span class="label">Plan B</span></div>
+    <ul class="finds backups" id="backupList"></ul>
+  </div>
+</section>
+
+<!-- ========== 行程 ========== -->
+<section class="view" id="v-plan" hidden aria-labelledby="plan-h">
+  <div class="sec-head"><h2 id="plan-h">六天行程</h2><span class="label">Itinerary</span></div>
+  <div class="plan-grid">
+    <div class="sec plan-main">
+      <p class="rhythm" id="rhythm"></p>
+      <div class="days" id="days" role="tablist" aria-label="選擇日期"></div>
+      <div id="dayPanel" class="sec"></div>
+      <div class="sec no-print"><button class="btn ghost" type="button" id="printBtn">列印／存成 PDF 行程單</button></div>
+    </div>
+    <aside class="plan-side no-print" aria-label="這天的地圖">
+      <div class="mapcard"><div id="planMap" class="map"></div></div>
+      <p class="note">點行程旁的「地圖」會跳到那個地點。圖磚需要網路。</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ========== 買票 ========== -->
+<section class="view" id="v-tix" hidden aria-labelledby="tix-h">
+  <div class="sec-head"><h2 id="tix-h">買票的地方</h2><span class="label">Tickets</span></div>
+  <p class="note">標「官方」的連結已在 2026 年 11 月 28 日實際打開確認過。價格與班次會變，請以官網選好日期後顯示的為準；查不到的就寫「查不到」，不亂填。</p>
+  <div class="sec" id="compareBox"></div>
+  <div class="tix-grid" id="tixList"></div>
+</section>
+
+<!-- ========== 地圖 ========== -->
+<section class="view" id="v-map" hidden aria-labelledby="map-h">
+  <div class="sec-head"><h2 id="map-h">真實地圖</h2><span class="label">Map</span></div>
+  <div class="map-grid">
+    <div class="map-main">
+      <div class="chips" id="mapFilter" role="group" aria-label="選擇要看哪一天"></div>
+      <div class="mapcard"><div id="bigMap" class="map map-big"></div></div>
+      <p class="note">地圖是 OpenStreetMap，可以放大縮小、點標記看資訊。銅鑼灣購物與 Milkfill 只標到區域，確切店址請按「Google 地圖」。</p>
+    </div>
+    <div class="map-side">
+      <div class="sec">
+        <div class="sec-head"><h3>地點清單</h3><span class="label" id="mapCount">0 個</span></div>
+        <ol class="pins" id="mapList"></ol>
+      </div>
+      <div class="sec no-print">
+        <div class="sec-head"><h3>匯入自己的地點</h3><span class="label">Import</span></div>
+        <form class="form" id="urlForm" autocomplete="off">
+          <label>貼上 Google 地圖網址<input name="u" placeholder="網址裡要有 @緯度,經度"></label>
+          <button class="btn ghost" type="submit">加到地圖</button>
+        </form>
+        <div class="grid2">
+          <label class="btn ghost" style="display:grid;place-content:center;cursor:pointer">匯入 KML／GeoJSON<input type="file" id="impMap" accept=".kml,.json,.geojson,application/json,application/vnd.google-earth.kml+xml" hidden></label>
+          <button class="btn ghost" type="button" id="expKml">匯出 KML</button>
+        </div>
+        <p class="note">Google My Maps 的圖層可以匯出成 KML 再匯進來；匯出的 KML 也能丟進 My Maps。Google 的短網址（maps.app.goo.gl）無法直接讀取，請先在瀏覽器打開，再複製網址列。</p>
+        <button class="btn ghost small" type="button" id="clearMine">清除我匯入的地點</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 記帳 ========== -->
+<section class="view" id="v-money" hidden aria-labelledby="money-h">
+  <div class="sec-head"><h2 id="money-h">旅費帳本</h2><span class="label">Ledger</span></div>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card tint">
+        <span class="label">全部花費（折合台幣）</span>
+        <span class="total"><span class="hl" id="sumAll">0</span></span>
+        <p class="settle" id="settle">還沒有記帳</p>
+        <p class="note" id="fxNote"></p>
+      </div>
+      <div class="sec">
+        <div class="sec-head"><h3>分類</h3><span class="label">Categories</span></div>
+        <div class="cats" id="cats"></div>
+      </div>
+      <div class="sec no-print">
+        <div class="sec-head"><h3>新增一筆</h3><span class="label">Add</span></div>
+        <form class="form card" id="exForm" autocomplete="off">
+          <label>項目<input name="title" required maxlength="40" placeholder="例：港式早餐"></label>
+          <div class="grid2">
+            <label>金額<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+            <label>幣別<select name="currency"><option value="HKD">港幣</option><option value="MOP">澳門幣</option><option value="TWD">台幣</option></select></label>
+          </div>
+          <div class="grid2">
+            <label>誰付的<select name="payer"><option value="pp">旅伴 A</option><option value="py">旅伴 B</option><option value="half">一人一半</option></select></label>
+            <label>誰要分攤<select name="split"><option value="both">兩人平分</option><option value="pp">只有旅伴 A</option><option value="py">只有旅伴 B</option></select></label>
+          </div>
+          <div class="grid2">
+            <label>分類<select name="category"><option>餐飲</option><option>交通</option><option>住宿</option><option>購物</option><option>門票</option><option>其他</option></select></label>
+            <label>日期<select name="day" id="exDay"></select></label>
+          </div>
+          <button class="btn" type="submit">記下來</button>
+        </form>
+      </div>
+    </div>
+    <div class="col">
+      <div class="sec">
+        <div class="sec-head"><h3>明細</h3><span class="label" id="exCount">0 筆</span></div>
+        <ul class="ledger" id="ledger"></ul>
+      </div>
+      <div class="sec no-print">
+        <div class="sec-head"><h3>備份</h3><span class="label">Backup</span></div>
+        <p class="note">資料預設只存在這支手機或這台電腦的瀏覽器。沒設定同步時，兩個人要合併就一人按匯出、把檔案傳給另一人按匯入。照片不含在內。</p>
+        <div class="grid2"><button class="btn ghost" type="button" id="expBtn">匯出資料</button><label class="btn ghost" style="display:grid;place-content:center;cursor:pointer">匯入資料<input type="file" id="impFile" accept="application/json" hidden></label></div>
+      </div>
+      <div class="sec no-print" id="syncBox">
+        <div class="sec-head"><h3>兩人同步（選用）</h3><span class="label" id="syncState">未連線</span></div>
+        <p class="note">連上你們共用的 Google 試算表後，記帳、勾選、換選擇、自己加的行程會自動同步，照片不會。沒網路時先存本機，有網路再補同步。設定步驟在專案資料夾的 sync-server/說明.md。</p>
+        <form class="form card" id="syncForm" autocomplete="off">
+          <label>同步網址<input name="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+          <label>共用密碼<input name="pw" type="password" autocomplete="off"></label>
+          <div class="grid2"><button class="btn" type="submit">連線</button><button class="btn ghost" type="button" id="syncOff">中斷</button></div>
+          <button class="btn ghost" type="button" id="syncInvite">複製邀請連結給旅伴</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 回憶 ========== -->
+<section class="view" id="v-mem" hidden aria-labelledby="mem-h">
+  <div class="sec-head"><h2 id="mem-h">旅途剪貼簿</h2><span class="label">Scrapbook</span></div>
+  <div class="card no-print">
+    <div class="form">
+      <label>這批照片是哪一天<select id="phDay"></select></label>
+      <label class="btn" style="display:grid;place-content:center;cursor:pointer">加入照片<input type="file" id="phFile" accept="image/*" multiple hidden></label>
+    </div>
+    <p class="note">照片會縮小後存在這個瀏覽器裡，不會上傳。換裝置或清除瀏覽器資料就會消失，重要的照片請另外備份。</p>
+  </div>
+  <div class="photos" id="photos"></div>
+  <div class="empty" id="phEmpty">還沒有照片。旅途中拍到喜歡的就加進來。</div>
+</section>
+
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+<script src="lib/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="map.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
