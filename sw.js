@@ -1,6 +1,6 @@
 /* 離線快取 v2：本體「網路優先但最多等 3 秒」，慢或失敗就用快取；只快取成功的回應。
    地圖框架（Leaflet）預先快取；地圖圖磚看過的會留下，沒看過的離線時是空白。 */
-const V = "hkmo2-v19";
+const V = "hkmo2-v20";
 const TILES = "hkmo2-tiles";
 const SHELL = ["./", "./index.html", "./style.css", "./tokens.css", "./base.css", "./app.js", "./data.js", "./map.js", "./sync.js", "./lib/leaflet.js", "./lib/leaflet.css", "./manifest.webmanifest", "./icons/icon-192.png"];
 const EXTRA = [];

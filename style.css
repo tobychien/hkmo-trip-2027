@@ -399,3 +399,8 @@ details.shop > summary { cursor: pointer; font-weight: 700; color: var(--color-g
 .tl-item.light .ttl, .tl-item.light b { font-weight: 500; }
 
 @media (max-width: 30rem) { details.shop > summary, details.kids > summary, details.swap > summary { min-height: 44px; display: flex; align-items: center; } }
+
+/* v3.0 最終檢查：手機點擊目標再放大一點 */
+input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+.tl-item .ttl { min-height: 28px; }
+.tl-item .ttl.small { min-height: 26px; }
