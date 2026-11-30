@@ -424,7 +424,7 @@ function renderMoney() {
     : [el("div", { class: "empty", text: "記帳後會在這裡看到各類花費" })]));
   $("#exCount").textContent = expenses.length + " 筆";
   $("#ledger").replaceChildren(...expenses.slice().sort((a, b) => b.at - a.at).map(e => el("li", {},
-    el("div", {}, el("b", { text: e.title }), el("small", { text: `${e.category}・${dayLabel(e.day)}・${e.payer === "half" ? "一人一半" : NAMES[e.payer] + "付"}・${e.split === "both" ? "平分" : NAMES[e.split] + "自己"}` })),
+    el("div", {}, el("b", { text: e.title }), el("small", { text: `${e.category}・${dayLabel(e.day)}・${e.payer === "half" ? "一人一半" : (NAMES[e.payer] || "某人") + " 付"}・${e.split === "both" ? "平分" : (NAMES[e.split] || "某人") + " 自己"}` })),
     el("span", { class: "num", text: e.currency + " " + e.amount.toLocaleString("en-US") }),
     el("button", { class: "x no-print", type: "button", "aria-label": "刪除 " + e.title, text: "×", onclick: () => { if (confirm("刪除「" + e.title + "」？")) { expenses = expenses.filter(x => x.id !== e.id); store.set("expenses", expenses); renderMoney(); } } }))));
 }
@@ -488,8 +488,10 @@ applyTrip();
 /* ---------- 期限匯出成行事曆 .ics ---------- */
 function icsUtc(y, mo, d, h, mi) { const t = new Date(Date.UTC(y, mo - 1, d, h - 8, mi)); const z = n => String(n).padStart(2, "0"); return t.getUTCFullYear() + z(t.getUTCMonth() + 1) + z(t.getUTCDate()) + "T" + z(t.getUTCHours()) + z(t.getUTCMinutes()) + "00Z"; }
 const ICS_EVENTS = [
+  [2026, 12, 3, 20, 0, "買票：KKday 水舞間＋船票套票、迪士尼門票並預約 1/15 入園", "細節看網站「買票」頁"],
   [2026, 12, 15, 9, 0, "辦香港預辦入境登記（兩人各一份，列印簽名）", "官方入口 https://www.gov.hk/tc/apps/immdes2taiwanparreg.htm"],
   [2027, 1, 7, 9, 0, "確認 HB703 班機狀態（出發前 7 天）", "1/14 11:35 桃園 T1"],
+  [2027, 1, 8, 20, 0, "買旅平險加不便險、港澳 eSIM，換港幣與澳門幣", "保險先看班機取消有沒有保"],
   [2027, 1, 10, 9, 0, "量行李尺寸與重量，打電話預約金光飛航託運", "+852 2859 1640，最晚 1/16 16:00"],
   [2027, 1, 13, 18, 0, "再確認 HB703，通知單與預辦通知書印出來", ""],
   [2027, 1, 15, 8, 0, "出發去迪士尼前先打電話預約 1/17 的船上行李託運（週六客服是否上班沒查到）", "+852 2859 1640"],
