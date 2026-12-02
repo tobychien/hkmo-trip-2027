@@ -37,11 +37,29 @@ function show(v, opts = {}) {
   const bb = $("#backBtn"); if (bb) bb.hidden = true;
   $$(".view").forEach(s => s.hidden = s.id !== "v-" + v);
   $$(".tabs button").forEach(b => { if (b.dataset.v === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  const mb = $("#moreBtn"); if (mb && MORE.includes(v)) mb.setAttribute("aria-current", "page");
+  closeMore();
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
   if (!opts.keepScroll) window.scrollTo(0, 0);
   if (onShow[v]) onShow[v]();
 }
-$$(".tabs button").forEach(b => b.addEventListener("click", () => show(b.dataset.v)));
+$$(".tabs button[data-v]").forEach(b => b.addEventListener("click", () => show(b.dataset.v)));
+/* 手機底部只放 5 格：首頁、行程、地圖、記帳、更多（檢查、買票、回憶收在「更多」） */
+const MORE = ["prep", "tix", "mem"];
+function closeMore() { const s = $("#moreSheet"), b = $("#moreBtn"); if (s) s.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
+function openMore() {
+  const s = $("#moreSheet"), b = $("#moreBtn"), cur = location.hash.slice(1);
+  s.replaceChildren(...MORE.filter(v => !(v === "tix" && tripOn())).map(v => {
+    const src = $('.tabs li:not(.more-btn) button[data-v="' + v + '"]');
+    const x = el("button", { type: "button", class: "more-item", "data-v": v, onclick: () => show(v) }, src.firstChild.textContent);
+    if (v === cur) x.setAttribute("aria-current", "page");
+    return x;
+  }));
+  s.hidden = false; b.setAttribute("aria-expanded", "true");
+}
+$("#moreBtn").addEventListener("click", ev => { ev.stopPropagation(); if ($("#moreSheet").hidden) openMore(); else closeMore(); });
+document.addEventListener("click", ev => { if (!ev.target.closest(".tabs")) closeMore(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeMore(); });
 
 /* ---------- 旅途模式：出發後隱藏出發前才用的功能（1/14 起自動開啟，也可手動切換） ---------- */
 function tripOn() { const m = store.get("trip", null); return m === null ? Date.now() >= DEPART.getTime() : !!m; }
@@ -107,7 +125,11 @@ $("#stays").append(...STAYS.map(s => el("article", { class: "card stay" },
     el("p", { class: "note", text: s.area + "　" + s.inn + " → " + s.out }), el("p", { class: "note", text: s.room })))));
 
 /* ---------- 待辦 ---------- */
-let todoDone = store.get("todos", {}); if (todoDone.hbcheck === undefined) todoDone.hbcheck = true;
+let todoDone = store.get("todos", {}); if (todoDone.pp6 === undefined) todoDone.pp6 = true; if (todoDone.hbcheck === undefined) todoDone.hbcheck = true;
+/* 兩人共用的設定放在 todos 裡的 _cfg（後端已會同步 todos，不用重新部署） */
+const cfg = () => (todoDone._cfg && typeof todoDone._cfg === "object" && !Array.isArray(todoDone._cfg)) ? todoDone._cfg : {};
+function setCfg(patch) { todoDone._cfg = { ...cfg(), ...patch }; store.set("todos", todoDone); }
+const nm = k => { const n = cfg().names, s = n && typeof n[k] === "string" ? n[k].trim() : ""; return s || NAMES[k]; };
 function renderTodos() {
   const ul = $("#todoList"); ul.replaceChildren();
   TODOS.forEach(([id, t, sub]) => {
@@ -187,7 +209,8 @@ async function loadFx() {
   } catch { /* 用上次或預設值 */ }
 }
 loadFx();
-const toTwd = e => e.amount * (FX[e.currency] || 1);
+function effFx() { const m = cfg().fx; return (m && m.on && +m.HKD > 0 && +m.MOP > 0) ? { HKD: +m.HKD, MOP: +m.MOP, TWD: 1, manual: true, at: m.at || "" } : FX; }
+const toTwd = e => e.amount * (effFx()[e.currency] || 1);
 
 /* ---------- 地圖共用：把行程項目轉成標記 ---------- */
 let customItems = store.get("items", {});    // 使用者自己加的行程 { 日期: [{id,time,title,note,p?}] }
@@ -411,29 +434,139 @@ $("#clearMine").addEventListener("click", () => { if (myPins.length && confirm("
 let expenses = store.get("expenses", []);
 const exDay = $("#exDay"), phDay = $("#phDay");
 [exDay, phDay].forEach(s => { DAYS.forEach(d => s.append(el("option", { value: d.date, text: dayLabel(d.date) }))); s.append(el("option", { value: "", text: "其他" })); });
+const todayTrip = DAYS.find(d => d.date === hkNow().date);
+exDay.value = phDay.value = todayTrip ? todayTrip.date : DAYS[0].date;
+const PAY = { cash: "現金", card: "刷卡", octopus: "八達通", other: "其他" };
+const payerTxt = e => e.payer === "half" ? "一人一半" : nm(e.payer) + " 付";
+const splitTxt = e => e.split === "both" ? "兩人平分" : "只有 " + nm(e.split);
+let exKind = "trip", exFilter = "all", editingId = null;
+
+/* 金額可以打簡單算式：45+38、128*1.1、(60+40)/2 */
+function calc(str) {
+  const s = String(str).replace(/[×xX]/g, "*").replace(/÷/g, "/").replace(/＋/g, "+").replace(/[－−]/g, "-").replace(/[,，\s]/g, "");
+  if (!s || !/^[\d.+\-*/()]+$/.test(s)) return NaN;
+  let i = 0;
+  const num = () => { const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]); };
+  const fac = () => { if (s[i] === "(") { i++; const v = expr(); if (s[i++] !== ")") throw 0; return v; } if (s[i] === "-") { i++; return -fac(); } return num(); };
+  const term = () => { let v = fac(); while (s[i] === "*" || s[i] === "/") { const o = s[i++], r = fac(); v = o === "*" ? v * r : v / r; } return v; };
+  const expr = () => { let v = term(); while (s[i] === "+" || s[i] === "-") { const o = s[i++], r = term(); v = o === "+" ? v + r : v - r; } return v; };
+  try { const v = expr(); return i === s.length && Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN; } catch { return NaN; }
+}
+const amtIn = $('#exForm input[name="amount"]');
+function showCalc() {
+  const v = amtIn.value.trim(), out = $("#amtCalc");
+  if (!v || /^\d+(\.\d+)?$/.test(v)) { out.textContent = ""; return; }
+  const r = calc(v); out.textContent = Number.isFinite(r) ? "＝ " + r.toLocaleString("en-US") : "算式看不懂";
+}
+amtIn.addEventListener("input", showCalc);
+$$(".calc-row button").forEach(b => b.addEventListener("click", () => {
+  const v = amtIn.value.trim(), k = b.dataset.k;
+  if (k === "svc") { if (!v) { toast("先輸入金額，再按加一"); return; } amtIn.value = (/^[\d.]+$/.test(v) ? v : "(" + v + ")") + "×1.1"; }
+  else if (v && !/[+*×]$/.test(v)) amtIn.value = v + (k === "*" ? "×" : "+");
+  showCalc(); amtIn.focus();
+}));
+
+function renderDayChips() {
+  $("#exDayChips").replaceChildren(...[...exDay.options].map((o, i) => el("button", { class: "chipbtn", type: "button", "aria-pressed": String(o.value === exDay.value),
+    text: o.value ? "第 " + (i + 1) + " 天 " + shortDay(o.value) : "其他／出發前", onclick: () => { exDay.value = o.value; renderDayChips(); } })));
+}
+function setKind(k) {
+  exKind = k; $$("#kindSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
+}
+$$("#kindSeg button").forEach(b => b.addEventListener("click", () => {
+  setKind(b.dataset.k);
+  if (b.dataset.k === "pre" && !editingId) { exDay.value = ""; renderDayChips(); $('#exForm select[name="currency"]').value = "TWD"; $('#exForm select[name="pay"]').value = "card"; }
+}));
+function applyNames() {
+  const f = $("#exForm");
+  f.querySelector('select[name="payer"] option[value="pp"]').textContent = nm("pp");
+  f.querySelector('select[name="payer"] option[value="py"]').textContent = nm("py");
+  f.querySelector('select[name="split"] option[value="pp"]').textContent = "只有" + nm("pp");
+  f.querySelector('select[name="split"] option[value="py"]').textContent = "只有" + nm("py");
+  $("#nameNote").textContent = "目前：" + nm("pp") + "、" + nm("py") + "。改了之後，按鈕、明細和結算都會換成這兩個名字，兩人手機同步。";
+}
+$("#nameEdit").addEventListener("click", () => { const f = $("#nameForm"); f.hidden = !f.hidden; if (!f.hidden) { f.elements.pp.value = nm("pp"); f.elements.py.value = nm("py"); f.elements.pp.focus(); } });
+$("#nameForm").addEventListener("submit", ev => {
+  ev.preventDefault(); const f = ev.target, pp = f.elements.pp.value.trim().slice(0, 8), py = f.elements.py.value.trim().slice(0, 8);
+  if (!pp || !py || pp === py) { toast("兩個名字都要填，而且不能一樣"); return; }
+  setCfg({ names: { pp, py } }); f.hidden = true; applyNames(); renderMoney(); toast("名字已更新");
+});
+$("#fxEdit").addEventListener("click", () => { const f = $("#fxForm"), x = effFx(); f.hidden = !f.hidden; if (!f.hidden) { f.elements.HKD.value = x.HKD.toFixed(3); f.elements.MOP.value = x.MOP.toFixed(3); } });
+$("#fxForm").addEventListener("submit", ev => {
+  ev.preventDefault(); const f = ev.target, h = calc(f.elements.HKD.value), m = calc(f.elements.MOP.value);
+  if (!(h > 1 && h < 10 && m > 1 && m < 10)) { toast("匯率看起來不對，1 港幣大約是 4 台幣"); return; }
+  setCfg({ fx: { on: true, HKD: h, MOP: m, at: new Date().toISOString().slice(0, 10) } }); f.hidden = true; renderMoney(); toast("已改用你們填的匯率");
+});
+$("#fxLive").addEventListener("click", () => { setCfg({ fx: { on: false } }); $("#fxForm").hidden = true; renderMoney(); toast("已改回即時匯率"); });
+
+function settleCalc(list) {
+  const paid = { pp: 0, py: 0 }, share = { pp: 0, py: 0 };
+  list.forEach(e => { const t = toTwd(e);
+    if (e.payer === "half") { paid.pp += t / 2; paid.py += t / 2; } else if (e.payer in paid) paid[e.payer] += t;
+    if (e.split === "both") { share.pp += t / 2; share.py += t / 2; } else if (e.split in share) share[e.split] += t; });
+  const net = paid.pp - share.pp;   // 正數：第二個人要轉給第一個人
+  const text = !list.length ? "還沒有記帳" : Math.abs(net) < 1 ? "兩人剛好打平" : (net > 0 ? nm("py") + " 要轉給 " + nm("pp") : nm("pp") + " 要轉給 " + nm("py")) + " TWD " + fmt(Math.abs(net));
+  return { paid, share, text };
+}
 function renderMoney() {
-  const total = expenses.reduce((a, e) => a + toTwd(e), 0);
+  const fx = effFx(), total = expenses.reduce((a, e) => a + toTwd(e), 0);
   $("#sumAll").textContent = "TWD " + fmt(total);
-  let net = 0;  // 正數：旅伴 A 多付
-  expenses.forEach(e => { const t = toTwd(e); const paidPP = e.payer === "pp" ? t : e.payer === "half" ? t / 2 : 0; const owedPP = e.split === "both" ? t / 2 : e.split === "pp" ? t : 0; net += paidPP - owedPP; });
-  $("#settle").textContent = !expenses.length ? "還沒有記帳" : Math.abs(net) < 1 ? "兩人剛好打平" : (net > 0 ? NAMES.py + " 要給 " + NAMES.pp : NAMES.pp + " 要給 " + NAMES.py) + " TWD " + fmt(Math.abs(net));
-  $("#fxNote").textContent = `匯率：1 HKD ≈ ${FX.HKD.toFixed(3)}、1 MOP ≈ ${FX.MOP.toFixed(3)} 台幣（${FX.live ? "即時，" : "預設值，"}${FX.at}）`;
+  const pre = expenses.filter(e => e.kind === "pre").reduce((a, e) => a + toTwd(e), 0), here = total - pre;
+  $("#sumSplit").textContent = expenses.length ? "當地花費 TWD " + fmt(here) + "（6 天平均每天 " + fmt(here / DAYS.length) + "）・出發前預付 TWD " + fmt(pre) : "";
+  const st = settleCalc(expenses);
+  $("#settle").textContent = st.text;
+  const tb = $("#settleTb"); tb.hidden = !expenses.length;
+  tb.tBodies[0].replaceChildren(...["pp", "py"].map(k => el("tr", {}, el("th", { scope: "row", text: nm(k) }), el("td", { class: "num", text: fmt(st.paid[k]) }), el("td", { class: "num", text: fmt(st.share[k]) }))));
+  $("#fxNote").textContent = fx.manual ? `你們填的匯率：1 港幣 = ${fx.HKD.toFixed(3)}、1 澳門幣 = ${fx.MOP.toFixed(3)} 台幣（${fx.at} 設定）` : `1 港幣 ≈ ${fx.HKD.toFixed(3)}、1 澳門幣 ≈ ${fx.MOP.toFixed(3)} 台幣（${fx.live ? "即時匯率，" : "預設值，"}${fx.at}）。換好外幣後，建議改成實際換到的匯率。`;
   const cats = {}; expenses.forEach(e => cats[e.category] = (cats[e.category] || 0) + toTwd(e));
   const max = Math.max(1, ...Object.values(cats));
   $("#cats").replaceChildren(...(Object.keys(cats).length ? Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => el("div", { class: "cat" }, el("span", { text: k }), el("div", { class: "meter" }, el("i", { style: "width:" + (v / max * 100) + "%" })), el("span", { class: "num", text: fmt(v) })))
     : [el("div", { class: "empty", text: "記帳後會在這裡看到各類花費" })]));
-  $("#exCount").textContent = expenses.length + " 筆";
-  $("#ledger").replaceChildren(...expenses.slice().sort((a, b) => b.at - a.at).map(e => el("li", {},
-    el("div", {}, el("b", { text: e.title }), el("small", { text: `${e.category}・${dayLabel(e.day)}・${e.payer === "half" ? "一人一半" : (NAMES[e.payer] || "某人") + " 付"}・${e.split === "both" ? "平分" : (NAMES[e.split] || "某人") + " 自己"}` })),
+  const F = [["all", "全部"], ["trip", "當地花費"], ["pre", "出發前預付"], ...DAYS.map(d => [d.date, shortDay(d.date)])];
+  $("#exFilter").replaceChildren(...F.map(([k, t]) => el("button", { class: "chipbtn", type: "button", "aria-pressed": String(k === exFilter), text: t, onclick: () => { exFilter = k; renderMoney(); } })));
+  const list = expenses.filter(e => exFilter === "all" ? true : exFilter === "pre" ? e.kind === "pre" : exFilter === "trip" ? e.kind !== "pre" : e.day === exFilter);
+  $("#exCount").textContent = list.length + " 筆・TWD " + fmt(list.reduce((a, e) => a + toTwd(e), 0));
+  $("#ledger").replaceChildren(...(list.length ? list.slice().sort((a, b) => b.at - a.at).map(e => el("li", { class: e.id === editingId ? "editing" : "" },
+    el("button", { class: "ledger-main", type: "button", "aria-label": "修改 " + e.title, onclick: () => startEdit(e) }, el("b", { text: e.title }),
+      el("small", { text: [e.category, dayLabel(e.day), payerTxt(e), splitTxt(e), PAY[e.pay] || "", e.kind === "pre" ? "預付" : ""].filter(Boolean).join("・") })),
     el("span", { class: "num", text: e.currency + " " + e.amount.toLocaleString("en-US") }),
-    el("button", { class: "x no-print", type: "button", "aria-label": "刪除 " + e.title, text: "×", onclick: () => { if (confirm("刪除「" + e.title + "」？")) { expenses = expenses.filter(x => x.id !== e.id); store.set("expenses", expenses); renderMoney(); } } }))));
+    el("button", { class: "x no-print", type: "button", "aria-label": "刪除 " + e.title, text: "×", onclick: () => { if (confirm("刪除「" + e.title + "」？")) { expenses = expenses.filter(x => x.id !== e.id); store.set("expenses", expenses); if (editingId === e.id) endEdit(); renderMoney(); } } })))
+    : [el("li", { class: "empty", text: expenses.length ? "這個篩選沒有資料" : "還沒有記帳" })]));
 }
+function startEdit(e) {
+  const f = $("#exForm"); editingId = e.id;
+  ["title", "currency", "payer", "split", "category"].forEach(k => f.elements[k].value = e[k]);
+  f.elements.amount.value = String(e.amount); f.elements.pay.value = e.pay || "cash";
+  exDay.value = e.day || ""; renderDayChips(); setKind(e.kind === "pre" ? "pre" : "trip"); showCalc();
+  $("#editBar").hidden = false; $("#editName").textContent = e.title; $("#exSubmit").textContent = "更新這筆"; $("#exCancel").hidden = false;
+  renderMoney(); f.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+function endEdit() {
+  const f = $("#exForm"), day = exDay.value; editingId = null; f.reset(); exDay.value = day; setKind("trip"); renderDayChips(); showCalc();
+  $("#editBar").hidden = true; $("#exSubmit").textContent = "記下來"; $("#exCancel").hidden = true; applyNames();
+}
+$("#exCancel").addEventListener("click", () => { endEdit(); renderMoney(); });
 $("#exForm").addEventListener("submit", ev => {
   ev.preventDefault(); const f = ev.target, v = Object.fromEntries(new FormData(f));
-  const amount = parseFloat(v.amount); if (!(amount > 0)) return;
-  expenses.push({ id: uid(), title: v.title.trim(), amount, currency: v.currency, payer: v.payer, split: v.split, category: v.category, day: v.day, at: Date.now() });
-  store.set("expenses", expenses); f.reset(); renderMoney(); toast("已記下");
+  const amount = calc(v.amount); if (!(amount > 0)) { toast("金額看不懂，請用數字和 + × 就好"); return; }
+  const fields = { title: v.title.trim(), amount, currency: v.currency, payer: v.payer, split: v.split, category: v.category, day: exDay.value, kind: exKind, pay: v.pay };
+  const was = editingId;
+  if (was) expenses = expenses.map(x => x.id === was ? { ...x, ...fields, edited: Date.now() } : x);
+  else expenses.push({ id: uid(), ...fields, at: Date.now() });
+  store.set("expenses", expenses); endEdit(); renderMoney(); toast(was ? "已更新" : "已記下");
 });
+$("#csvBtn").addEventListener("click", () => {
+  if (!expenses.length) { toast("還沒有記帳"); return; }
+  const q = v => typeof v === "number" ? String(v) : '"' + String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
+  const rows = [["日期", "項目", "分類", "金額", "幣別", "折合台幣", "誰付", "誰分攤", "花在哪", "怎麼付"]];
+  expenses.slice().sort((a, b) => (a.day || "0").localeCompare(b.day || "0") || a.at - b.at).forEach(e =>
+    rows.push([e.day || "其他", e.title, e.category, e.amount, e.currency, Math.round(toTwd(e)), payerTxt(e), splitTxt(e), e.kind === "pre" ? "出發前預付" : "當地花費", PAY[e.pay] || ""]));
+  const st = settleCalc(expenses), fx = effFx();
+  rows.push([], ["合計（台幣）", "", "", "", "", Math.round(expenses.reduce((a, e) => a + toTwd(e), 0))], ["結算", st.text], ["匯率", "1 港幣 = " + fx.HKD.toFixed(3) + " 台幣", "1 澳門幣 = " + fx.MOP.toFixed(3) + " 台幣"]);
+  const blob = new Blob(["\ufeff" + rows.map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: "港澳旅費_" + new Date().toISOString().slice(0, 10) + ".csv" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+applyNames(); renderDayChips();
 $("#expBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify({ app: "hkmo2", expenses, todos: todoDone, items: customItems, must: mustGo, pins: myPins, shop: shopDone }, null, 1)], { type: "application/json" });
   const a = el("a", { href: URL.createObjectURL(blob), download: "港澳之旅資料_" + new Date().toISOString().slice(0, 10) + ".json" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -472,7 +605,47 @@ async function renderPhotos() {
   $("#photos").replaceChildren(...all.map(p => { const u = URL.createObjectURL(p.blob); urls.push(u); return el("figure", { class: "photo", style: "margin:0" }, el("img", { src: u, alt: "旅途照片 " + dayLabel(p.day), loading: "lazy" }),
     el("div", { class: "cap" }, el("span", { text: dayLabel(p.day) }), el("button", { class: "x", type: "button", "aria-label": "刪除這張照片", text: "×", onclick: async () => { if (confirm("刪除這張照片？")) { await dbDel(p.id); renderPhotos(); } } }))); }));
 }
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {   // 不壓縮的 ZIP（照片本來就是 JPEG），不用外部套件
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  files.forEach(f => {
+    const name = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [12, 0x21, 2], [14, crc, 4], [18, sz, 4], [22, sz, 4], [26, name.length, 2]].forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [14, 0x21, 2], [16, crc, 4], [20, sz, 4], [24, sz, 4], [28, name.length, 2], [42, off, 4]].forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(h.buffer, name, f.data); cen.push(c.buffer, name); off += 30 + name.length + sz;
+  });
+  const cs = cen.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type: "application/zip" });
+}
+$("#phZip").addEventListener("click", async () => {
+  let all = []; try { all = (await dbAll()).sort((a, b) => a.at - b.at); } catch { /* 略過 */ }
+  if (!all.length) { toast("還沒有照片"); return; }
+  toast("打包中…");
+  const cnt = {}, files = [];
+  for (const p of all) { const d = p.day || "其他"; cnt[d] = (cnt[d] || 0) + 1; files.push({ name: d + "_" + String(cnt[d]).padStart(3, "0") + ".jpg", data: new Uint8Array(await p.blob.arrayBuffer()) }); }
+  const a = el("a", { href: URL.createObjectURL(makeZip(files)), download: "港澳回憶_" + new Date().toISOString().slice(0, 10) + ".zip" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("已下載 " + files.length + " 張");
+});
+function renderAlbum() {
+  const u = cfg().album, ok = typeof u === "string" && /^https:\/\/\S+$/.test(u), go = $("#albumGo");
+  go.hidden = !ok; if (ok) go.href = u;
+  $("#albumNote").textContent = ok ? "原檔放在共享相簿，兩人都能看、都能加。" : "還沒設定。把 Google 相簿或 iCloud 共享相簿的連結貼進來，兩人手機都會出現打開按鈕。";
+  $("#albumEdit").textContent = ok ? "換連結" : "設定連結";
+}
+$("#albumEdit").addEventListener("click", () => { const f = $("#albumForm"); f.hidden = !f.hidden; if (!f.hidden) { f.elements.u.value = cfg().album || ""; f.elements.u.focus(); } });
+$("#albumForm").addEventListener("submit", ev => {
+  ev.preventDefault(); const u = ev.target.elements.u.value.trim();
+  if (!/^https:\/\/\S+$/.test(u)) { toast("請貼 https:// 開頭的相簿連結"); return; }
+  setCfg({ album: u }); ev.target.hidden = true; renderAlbum(); toast("已儲存，兩人手機都會看到");
+});
+$("#albumClear").addEventListener("click", () => { setCfg({ album: "" }); $("#albumForm").hidden = true; renderAlbum(); });
+renderAlbum();
 $("#phFile").addEventListener("change", async ev => {
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   const files = [...ev.target.files]; let n = 0;
   for (const f of files) { try { await dbPut({ id: uid(), day: phDay.value, at: Date.now() + n++, blob: await shrink(f) }); } catch { toast("有一張照片加不進去"); } }
   ev.target.value = ""; renderPhotos(); if (n) toast("加入 " + n + " 張");
@@ -484,6 +657,14 @@ show(location.hash.slice(1), { keepScroll: true });
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 applyTrip();
+(function installTip() {
+  const t = $("#installTip"); if (!t) return;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let off = false; try { off = localStorage.getItem("hkmo2:_installOff") === "1"; } catch { /* 略過 */ }
+  t.hidden = standalone || off || location.protocol === "file:";
+  $("#installOff").addEventListener("click", () => { t.hidden = true; try { localStorage.setItem("hkmo2:_installOff", "1"); } catch { /* 略過 */ } });
+})();
+$("#syncDot").addEventListener("click", () => { show("money"); setTimeout(() => $("#syncBox").scrollIntoView({ block: "start", behavior: "smooth" }), 60); });
 
 /* ---------- 期限匯出成行事曆 .ics ---------- */
 function icsUtc(y, mo, d, h, mi) { const t = new Date(Date.UTC(y, mo - 1, d, h - 8, mi)); const z = n => String(n).padStart(2, "0"); return t.getUTCFullYear() + z(t.getUTCMonth() + 1) + z(t.getUTCDate()) + "T" + z(t.getUTCHours()) + z(t.getUTCMinutes()) + "00Z"; }

@@ -98,7 +98,7 @@ const PLACES = {
   galaxy:     { n: "澳門銀河（Macallan 威士忌吧）", c: "mo", ll: [22.1474, 113.5546], q: "Galaxy Macau Macallan Whisky Bar" }
 };
 
-/* 銅鑼灣與尖沙咀購物名單 */
+/* 你提供的銅鑼灣與尖沙咀購物名單（名稱照你的原文，不確定的標在 note） */
 const SHOP = [
   { g: "女裝服飾", items: [["Hollister"]] },
   { g: "潮牌與運動品牌", items: [["Patagonia", "Stüssy 對面，香港限定二店"], ["Nike Lab"], ["Carhartt"]] },
@@ -566,7 +566,7 @@ EXTRA.forEach(([date, prefix, x]) => {
 });
 
 
-/* ===== 「一定要去」店單：掛在行程項目底下（點開「必去店家」看順序、地址、營業時間、來源）=====
+/* ===== 你提供的「一定要去」店單：掛在行程項目底下（點開「必去店家」看順序、地址、營業時間、來源）=====
    s：ok＝官方資料；3rd＝第三方資料；no＝沒查到。沒有 p 的＝位置沒查到，不放地圖也不排時間 */
 const MUSTGO = [
   { id: "sephora", day: "2027-01-16", at: "銅鑼灣購物①", n: "Sephora（歐美美妝）", p: "sephora", addr: "告士打道 311 號 Windsor House 地下 G21 到 G23、G25 號舖", hrs: "每天 11:00 到 22:00", s: "ok", src: "Sephora 香港官網門市列表", u: "https://www.sephora.hk/store-locations" },

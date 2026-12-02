@@ -21,19 +21,21 @@
 <div class="tileband" aria-hidden="true"></div>
 <header class="wrap mast">
   <b>港澳日報</b>
-  <span class="label" id="edition">第 1 期　2027 年 1 月 14 日到 19 日</span>
+  <span class="mast-r"><button type="button" class="syncdot" id="syncDot" data-s="idle"><i aria-hidden="true"></i><span id="syncDotTxt">只存本機</span></button><span class="label" id="edition">第 1 期　2027 年 1 月 14 日到 19 日</span></span>
 </header>
 
 <nav class="tabs" aria-label="主選單">
   <ul>
     <li><button type="button" data-v="home" aria-current="page">首頁<small>Front</small></button></li>
-    <li><button type="button" data-v="prep">檢查<small>Check</small></button></li>
+    <li class="more-only"><button type="button" data-v="prep">檢查<small>Check</small></button></li>
     <li><button type="button" data-v="plan">行程<small>Plan</small></button></li>
-    <li><button type="button" data-v="tix">買票<small>Tickets</small></button></li>
+    <li class="more-only"><button type="button" data-v="tix">買票<small>Tickets</small></button></li>
     <li><button type="button" data-v="map">地圖<small>Map</small></button></li>
     <li><button type="button" data-v="money">記帳<small>Ledger</small></button></li>
-    <li><button type="button" data-v="mem">回憶<small>Album</small></button></li>
+    <li class="more-only"><button type="button" data-v="mem">回憶<small>Album</small></button></li>
+    <li class="more-btn"><button type="button" id="moreBtn" aria-expanded="false" aria-controls="moreSheet">更多<small>More</small></button></li>
   </ul>
+  <div class="more-sheet" id="moreSheet" hidden></div>
 </nav>
 
 <main class="wrap">
@@ -48,6 +50,11 @@
     <div class="vert" aria-hidden="true"><span>港</span><span>澳</span><span>之</span><span>旅</span></div>
   </div>
   <div class="sec" id="nextBox"></div>
+  <div class="card tint no-print install-tip" id="installTip" hidden>
+    <div class="row"><h3>出發前先加到主畫面</h3><button class="x" type="button" id="installOff" aria-label="關閉提示">×</button></div>
+    <p class="note"><b>iPhone</b>：用 Safari 打開這頁 → 下方「分享」→「加入主畫面」。<br><b>Android</b>：用 Chrome 打開 → 右上「⋮」→「加到主畫面」或「安裝應用程式」。</p>
+    <p class="note">之後都從主畫面的「港澳日報」打開。有網路時打開過一次，之後在地鐵或過關沒訊號也能看行程和記帳。</p>
+  </div>
   <div class="sec no-print" id="tripBox">
     <button class="btn small ghost" type="button" id="tripBtn"></button>
     <p class="note" id="tripNote"></p>
@@ -190,46 +197,82 @@
       <div class="card tint">
         <span class="label">全部花費（折合台幣）</span>
         <span class="total"><span class="hl" id="sumAll">0</span></span>
+        <p class="note" id="sumSplit"></p>
         <p class="settle" id="settle">還沒有記帳</p>
-        <p class="note" id="fxNote"></p>
-      </div>
-      <div class="sec">
-        <div class="sec-head"><h3>分類</h3><span class="label">Categories</span></div>
-        <div class="cats" id="cats"></div>
+        <table class="settle-tb" id="settleTb" hidden><thead><tr><th scope="col">誰</th><th scope="col">已付</th><th scope="col">應分攤</th></tr></thead><tbody></tbody></table>
       </div>
       <div class="sec no-print">
         <div class="sec-head"><h3>新增一筆</h3><span class="label">Add</span></div>
         <form class="form card" id="exForm" autocomplete="off">
+          <p class="edit-bar" id="editBar" hidden>正在修改：<b id="editName"></b></p>
           <label>項目<input name="title" required maxlength="40" placeholder="例：港式早餐"></label>
           <div class="grid2">
-            <label>金額<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+            <label>金額<input name="amount" type="text" inputmode="decimal" required placeholder="例：128 或 45+38" aria-describedby="amtCalc"></label>
             <label>幣別<select name="currency"><option value="HKD">港幣</option><option value="MOP">澳門幣</option><option value="TWD">台幣</option></select></label>
           </div>
+          <div class="calc-row"><button class="chipbtn" type="button" data-k="+">＋</button><button class="chipbtn" type="button" data-k="*">×</button><button class="chipbtn" type="button" data-k="svc">加一服務費 ×1.1</button><span class="calc-out" id="amtCalc" aria-live="polite"></span></div>
           <div class="grid2">
             <label>誰付的<select name="payer"><option value="pp">旅伴 A</option><option value="py">旅伴 B</option><option value="half">一人一半</option></select></label>
             <label>誰要分攤<select name="split"><option value="both">兩人平分</option><option value="pp">只有旅伴 A</option><option value="py">只有旅伴 B</option></select></label>
           </div>
           <div class="grid2">
             <label>分類<select name="category"><option>餐飲</option><option>交通</option><option>住宿</option><option>購物</option><option>門票</option><option>其他</option></select></label>
-            <label>日期<select name="day" id="exDay"></select></label>
+            <label>怎麼付<select name="pay"><option value="cash">現金</option><option value="card">刷卡</option><option value="octopus">八達通</option><option value="other">其他</option></select></label>
           </div>
-          <button class="btn" type="submit">記下來</button>
+          <div class="seg" id="kindSeg" role="group" aria-label="花在哪"><button type="button" data-k="trip" aria-pressed="true">當地花費</button><button type="button" data-k="pre" aria-pressed="false">出發前預付</button></div>
+          <fieldset class="dayfs"><legend>日期</legend><div class="chips" id="exDayChips"></div></fieldset>
+          <select name="day" id="exDay" hidden aria-hidden="true" tabindex="-1"></select>
+          <div class="grid2" id="exBtns"><button class="btn" type="submit" id="exSubmit">記下來</button><button class="btn ghost" type="button" id="exCancel" hidden>取消修改</button></div>
         </form>
+      </div>
+      <div class="sec">
+        <div class="sec-head"><h3>分類</h3><span class="label">Categories</span></div>
+        <div class="cats" id="cats"></div>
       </div>
     </div>
     <div class="col">
       <div class="sec">
         <div class="sec-head"><h3>明細</h3><span class="label" id="exCount">0 筆</span></div>
+        <div class="chips" id="exFilter" role="group" aria-label="篩選明細"></div>
+        <p class="note">點一筆就能修改；按 × 刪除。</p>
         <ul class="ledger" id="ledger"></ul>
       </div>
       <div class="sec no-print">
+        <div class="sec-head"><h3>設定</h3><span class="label">Settings</span></div>
+      <div class="card no-print">
+        <div class="row"><span class="label">匯率（折合台幣用）</span><button class="btn small ghost" type="button" id="fxEdit">改匯率</button></div>
+        <p class="note" id="fxNote"></p>
+        <form class="form" id="fxForm" autocomplete="off" hidden>
+          <div class="grid2">
+            <label>1 港幣＝幾台幣<input name="HKD" type="text" inputmode="decimal" required></label>
+            <label>1 澳門幣＝幾台幣<input name="MOP" type="text" inputmode="decimal" required></label>
+          </div>
+          <p class="note">換好外幣後填實際匯率：花了多少台幣 ÷ 換到多少外幣。例：TWD 42,500 換到 HKD 10,000，就填 4.25。改了之後兩人手機都會套用。</p>
+          <div class="grid2"><button class="btn" type="submit">用這個匯率</button><button class="btn ghost" type="button" id="fxLive">改回即時匯率</button></div>
+        </form>
+      </div>
+      <div class="card no-print">
+        <div class="row"><span class="label">兩人的名字</span><button class="btn small ghost" type="button" id="nameEdit">改名字</button></div>
+        <p class="note" id="nameNote"></p>
+        <form class="form" id="nameForm" autocomplete="off" hidden>
+          <div class="grid2">
+            <label>第一個人<input name="pp" maxlength="8" required></label>
+            <label>第二個人<input name="py" maxlength="8" required></label>
+          </div>
+          <button class="btn" type="submit">儲存名字</button>
+        </form>
+      </div>
+      </div>
+      <div class="sec no-print">
         <div class="sec-head"><h3>備份</h3><span class="label">Backup</span></div>
-        <p class="note">資料預設只存在這支手機或這台電腦的瀏覽器。沒設定同步時，兩個人要合併就一人按匯出、把檔案傳給另一人按匯入。照片不含在內。</p>
-        <div class="grid2"><button class="btn ghost" type="button" id="expBtn">匯出資料</button><label class="btn ghost" style="display:grid;place-content:center;cursor:pointer">匯入資料<input type="file" id="impFile" accept="application/json" hidden></label></div>
+        <p class="note">CSV 可以直接用 Excel 或 Google 試算表打開，方便回台灣對信用卡帳單。「匯出備份」是給這個網站自己匯入用的，照片不含在內。</p>
+        <button class="btn ghost" type="button" id="csvBtn">匯出 Excel 對帳表（CSV）</button>
+        <div class="grid2"><button class="btn ghost" type="button" id="expBtn">匯出備份</button><label class="btn ghost" style="display:grid;place-content:center;cursor:pointer">匯入備份<input type="file" id="impFile" accept="application/json" hidden></label></div>
       </div>
       <div class="sec no-print" id="syncBox">
         <div class="sec-head"><h3>兩人同步（選用）</h3><span class="label" id="syncState">未連線</span></div>
-        <p class="note">連上你們共用的 Google 試算表後，記帳、勾選、換選擇、自己加的行程會自動同步，照片不會。沒網路時先存本機，有網路再補同步。設定步驟在專案資料夾的 sync-server/說明.md。</p>
+        <p class="note"><b>旅伴只要點你傳的邀請連結、按「確定」，就會自動連上。</b>連上後，記帳、勾選、換選擇、自己加的行程、名字與匯率都會兩邊同步，照片不會。沒網路時先存在手機，有網路自動補上。</p>
+        <details class="note adv"><summary>自己架同步服務（進階）</summary>要換一組新的同步網址，照專案資料夾裡 sync-server/說明.md 的步驟：把 Code.gs 貼到 Google Apps Script、部署成網頁應用程式，再把網址和密碼填在下面。</details>
         <form class="form card" id="syncForm" autocomplete="off">
           <label>同步網址<input name="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
           <label>共用密碼<input name="pw" type="password" autocomplete="off"></label>
@@ -249,7 +292,17 @@
       <label>這批照片是哪一天<select id="phDay"></select></label>
       <label class="btn" style="display:grid;place-content:center;cursor:pointer">加入照片<input type="file" id="phFile" accept="image/*" multiple hidden></label>
     </div>
-    <p class="note">照片會縮小後存在這個瀏覽器裡，不會上傳。換裝置或清除瀏覽器資料就會消失，重要的照片請另外備份。</p>
+    <p class="note">照片會縮小後存在這個瀏覽器裡，不會上傳。手機空間不夠時，瀏覽器可能會清掉這些照片；原檔請留在手機相簿，或不時按一次「全部下載」。</p>
+    <button class="btn ghost" type="button" id="phZip">全部下載（ZIP）</button>
+  </div>
+  <div class="card no-print">
+    <div class="row"><span class="label">共享相簿</span><button class="btn small ghost" type="button" id="albumEdit">設定連結</button></div>
+    <p class="note" id="albumNote"></p>
+    <a class="btn" id="albumGo" target="_blank" rel="noopener" hidden>打開我們的共享相簿</a>
+    <form class="form" id="albumForm" autocomplete="off" hidden>
+      <label>共享相簿連結<input name="u" inputmode="url" placeholder="https://photos.app.goo.gl/… 或 iCloud 共享相簿連結"></label>
+      <div class="grid2"><button class="btn" type="submit">儲存</button><button class="btn ghost" type="button" id="albumClear">清除</button></div>
+    </form>
   </div>
   <div class="photos" id="photos"></div>
   <div class="empty" id="phEmpty">還沒有照片。旅途中拍到喜歡的就加進來。</div>

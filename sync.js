@@ -23,7 +23,17 @@ const SYNC = (() => {
   let cfg = jget("_sync", null), base = jget("_base", {}), dirtyKeys = new Set(jget("_dirty", [])), timer = null, busy = false;
   const pending = {};   // 已收到、但因你正在輸入而還沒寫入的遠端資料
   const stateEl = () => document.getElementById("syncState");
-  function setStatus(s) { const e = stateEl(); if (e) e.textContent = s; }
+  function setStatus(s) { const e = stateEl(); if (e) e.textContent = s; paint(s); }
+  // 頁首的小燈：綠＝已同步、黃＝同步中、橘＝離線暫存或有問題、灰＝沒連同步只存本機
+  function paint(s) {
+    const d = document.getElementById("syncDot"), t = document.getElementById("syncDotTxt"); if (!d || !t) return;
+    let k = "idle", txt = enabled() ? "已連線" : "只存本機";
+    if (/^已同步/.test(s)) { k = "ok"; txt = s; }
+    else if (/同步中/.test(s)) { k = "busy"; txt = "同步中"; }
+    else if (/沒有網路|連不上/.test(s)) { k = "off"; txt = dirtyKeys.size ? "離線・有資料待上傳" : "離線・已存手機"; }
+    else if (/失敗|不足|沒存/.test(s)) { k = "warn"; txt = "同步有問題"; }
+    d.dataset.s = k; t.textContent = txt; d.title = s + "（點一下看同步設定）";
+  }
   const saveDirty = () => jset("_dirty", [...dirtyKeys]);
 
   // 邀請連結：#join=<base64 JSON>。只接受 Google Apps Script 網址，且要你按確定才會連線
@@ -102,6 +112,7 @@ const SYNC = (() => {
   setInterval(() => { if (!document.hidden) sync(); }, 20000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
   window.addEventListener("online", sync);
+  window.addEventListener("offline", () => { if (enabled()) setStatus("沒有網路，已存在本機，連線後會自動同步"); });
 
   function connect(url, pw) {
     if (!URL_OK.test(url.trim())) { alert("同步網址格式不對。應該長這樣：https://script.google.com/macros/s/…/exec"); return Promise.resolve(); }
