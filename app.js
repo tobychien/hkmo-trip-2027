@@ -125,7 +125,7 @@ $("#stays").append(...STAYS.map(s => el("article", { class: "card stay" },
     el("p", { class: "note", text: s.area + "　" + s.inn + " → " + s.out }), el("p", { class: "note", text: s.room })))));
 
 /* ---------- 待辦 ---------- */
-let todoDone = store.get("todos", {}); if (todoDone.pp6 === undefined) todoDone.pp6 = true; if (todoDone.hbcheck === undefined) todoDone.hbcheck = true;
+let todoDone = store.get("todos", {}); if (todoDone.pp6 === undefined) todoDone.pp6 = true; if (todoDone.hbcheck === undefined) todoDone.hbcheck = true; for (const k of ["tk-ferry","tk-hodw","tk-ael","hotel"]) if (todoDone[k] === undefined) todoDone[k] = true; // 12/14–12/15 使用者告知已完成
 /* 兩人共用的設定放在 todos 裡的 _cfg（後端已會同步 todos，不用重新部署） */
 const cfg = () => (todoDone._cfg && typeof todoDone._cfg === "object" && !Array.isArray(todoDone._cfg)) ? todoDone._cfg : {};
 function setCfg(patch) { todoDone._cfg = { ...cfg(), ...patch }; store.set("todos", todoDone); }
